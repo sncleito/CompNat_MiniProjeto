@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,8 @@ def per_instance(df):
 
 
 def price_of_robustness(table):
+    if "nominal" not in set(table["method"]):
+        return None
     nominal = table[table["method"] == "nominal"][["instance", "nominal_cost", "certified"]]
     nominal = nominal.rename(columns={"nominal_cost": "cost_nominal", "certified": "worst_nominal"})
     merged = table.merge(nominal, on="instance")
@@ -90,7 +93,13 @@ def main():
     summary = table.groupby(["kind", "n", "method"])["gap_best"].agg(["mean", "max"]).reset_index()
     table.to_csv(out / f"{args.set}_per_instance.csv", index=False)
     summary.to_csv(out / f"{args.set}_gap_summary.csv", index=False)
-    price_of_robustness(table).to_csv(out / f"{args.set}_price_of_robustness.csv", index=False)
+    price = price_of_robustness(table)
+    price_path = out / f"{args.set}_price_of_robustness.csv"
+    if price is None:
+        price_path.unlink(missing_ok=True)
+        print("price of robustness skipped: run the nominal method on this set to get the reference", file=sys.stderr)
+    else:
+        price.to_csv(price_path, index=False)
     tests(table).to_csv(out / f"{args.set}_wilcoxon.csv", index=False)
     pivot = summary.pivot_table(index=["kind", "n"], columns="method", values="mean")
     print("mean gap to best known value by kind and n")

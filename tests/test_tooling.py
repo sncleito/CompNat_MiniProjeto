@@ -1,6 +1,6 @@
 import json
 
-from scripts.batch import load_params, plan, select
+from scripts.batch import done, load_params, plan, select
 from scripts.irace_best import best_commandline, parse
 from scripts.target_runner import parse as parse_runner
 
@@ -47,3 +47,24 @@ def test_select_filters_instances():
     assert [r["name"] for r in select(ROWS, "overlap")] == ["b"]
     assert [r["name"] for r in select(ROWS, "disjoint")] == ["a"]
     assert len(select(ROWS, "all")) == 2
+
+
+def test_resume_drops_a_truncated_last_line(tmp_path):
+    path = tmp_path / "runs.jsonl"
+    complete = json.dumps({"instance": "a", "method": "ga", "seed": 0})
+    path.write_text(complete + "\n" + '{"instance": "a", "meth')
+    assert done(path) == {("a", "ga", 0)}
+    assert path.read_text() == complete + "\n"
+
+
+def test_price_of_robustness_needs_the_nominal_reference():
+    import pandas as pd
+    from scripts.analyze import price_of_robustness
+    base = {"instance": "a", "kind": "synthetic", "n": 20, "K": 5, "gamma": 2, "alpha": 3}
+    table = pd.DataFrame([
+        {**base, "method": "ga", "certified": 90.0, "nominal_cost": 60.0},
+        {**base, "method": "nominal", "certified": 120.0, "nominal_cost": 50.0},
+    ])
+    assert price_of_robustness(table[table["method"] == "ga"]) is None
+    row = price_of_robustness(table).set_index("method").loc["ga"]
+    assert row["cost_increase"] == 0.2 and row["worst_reduction"] == 0.25

@@ -12,9 +12,17 @@ from rap.methods import DISJOINT_ONLY, STOCHASTIC, append, execute
 
 
 def done(path):
-    if not Path(path).exists():
+    path = Path(path)
+    if not path.exists():
         return set()
-    return {(r["instance"], r["method"], r["seed"]) for r in map(json.loads, open(path))}
+    lines = path.read_text().splitlines()
+    try:
+        records = [json.loads(line) for line in lines]
+    except json.JSONDecodeError:
+        records = [json.loads(line) for line in lines[:-1]]
+        path.write_text("".join(line + "\n" for line in lines[:-1]))
+        print(f"dropped a truncated last line from {path}, that run will be repeated", flush=True)
+    return {(r["instance"], r["method"], r["seed"]) for r in records}
 
 
 def load_params(inline, path):
@@ -31,7 +39,7 @@ def select(rows, kind):
     return [r for r in rows if r["overlap"] == wanted]
 
 
-def plan(rows, methods, seeds, divisor, params, finished, history_dir, history_seeds):
+def plan(rows, methods, seeds, divisor, params, finished, history_dir, history_seeds, jobs=1):
     tasks = []
     for row in rows:
         budget = int(row["n"]) / divisor
@@ -43,7 +51,7 @@ def plan(rows, methods, seeds, divisor, params, finished, history_dir, history_s
                 if (row["name"], method, seed) in finished:
                     continue
                 keep = history_dir if seed < history_seeds else None
-                tasks.append((row["path"], method, seed, budget, params.get(method, {}), keep))
+                tasks.append((row["path"], method, seed, budget, params.get(method, {}), keep, jobs))
     return tasks
 
 
@@ -53,9 +61,10 @@ def worker_init():
 
 
 def task(args):
-    path, method, seed, budget, params, history_dir = args
+    path, method, seed, budget, params, history_dir, jobs = args
     inst = load(path)
     record, history = execute(inst, method, seed, budget, params)
+    record["jobs"] = jobs
     if history_dir and history:
         Path(history_dir, f"{inst.meta['name']}_{method}_{seed}.json").write_text(json.dumps(history))
     return record
@@ -84,7 +93,7 @@ def main():
     finished = done(out)
     rows = select([r for r in csv.DictReader(open(args.manifest)) if r["set"] == args.set], args.instances)
     tasks = plan(rows, args.methods.split(","), args.seeds, args.budget_divisor, params, finished,
-                 args.history_dir, args.history_seeds)
+                 args.history_dir, args.history_seeds, args.jobs)
     print(f"{len(tasks)} runs pending, {len(finished)} already done, params {json.dumps(params)}", flush=True)
     with Pool(args.jobs, initializer=worker_init) as pool:
         for k, record in enumerate(pool.imap_unordered(task, tasks), 1):

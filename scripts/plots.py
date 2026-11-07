@@ -77,7 +77,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     tables = Path("results/tables")
     gap_by_n(pd.read_csv(tables / f"{args.set}_gap_summary.csv"), out, args.set)
-    price(pd.read_csv(tables / f"{args.set}_price_of_robustness.csv"), out, args.set)
+    price_path = tables / f"{args.set}_price_of_robustness.csv"
+    if price_path.exists():
+        price(pd.read_csv(price_path), out, args.set)
     if args.history_dir:
         convergence(args.history_dir, out, args.set)
 

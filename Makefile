@@ -49,8 +49,8 @@ pilot:
 
 scale:
 	python3 -m scripts.generate --set scale
-	$(MAKE) run SET=scale METHODS=averaged,milp,ga,decoder INSTANCES=disjoint SEEDS=3
-	$(MAKE) run SET=scale METHODS=safe,nested,coevo INSTANCES=overlap SEEDS=3
+	$(MAKE) run SET=scale METHODS=nominal,averaged,milp,ga,decoder INSTANCES=disjoint SEEDS=3
+	$(MAKE) run SET=scale METHODS=nominal,safe,nested,coevo INSTANCES=overlap SEEDS=3
 
 main:
 	$(MAKE) run SET=main METHODS=$(DISJOINT_METHODS)
