@@ -1,0 +1,9 @@
+parameterFile = "parameters_ga.txt"
+execDir = "."
+trainInstancesDir = "../data/instances"
+trainInstancesFile = "tuning_instances.txt"
+targetRunner = "../scripts/target_runner.py"
+targetRunnerLauncher = "python3"
+maxExperiments = 1000
+seed = 1
+deterministic = 0

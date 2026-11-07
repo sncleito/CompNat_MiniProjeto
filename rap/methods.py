@@ -1,0 +1,88 @@
+import json
+import subprocess
+from dataclasses import asdict, fields
+
+import numpy as np
+
+from rap import baselines, coevo, decoder, ga, robust_milp
+from rap.evaluate import certify
+
+DETERMINISTIC = {"nominal": baselines.nominal, "strict": baselines.strict, "averaged": baselines.averaged}
+STOCHASTIC = {"random", "ga", "nested", "coevo", "decoder"}
+EXACT = {"milp": robust_milp.solve_disjoint, "safe": robust_milp.solve_overlap_safe}
+METHODS = sorted(DETERMINISTIC) + sorted(STOCHASTIC) + sorted(EXACT)
+
+
+def commit():
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def build(cls, params):
+    known = {f.name for f in fields(cls)}
+    unknown = set(params) - known
+    if unknown:
+        raise ValueError(f"unknown parameters for {cls.__name__}: {sorted(unknown)}")
+    return cls(**params)
+
+
+def execute(inst, method, seed, budget, params):
+    extra, history = {}, []
+    if method in DETERMINISTIC:
+        sigma = DETERMINISTIC[method](inst)
+        reported, evaluations, found = None, 1, 0.0
+    elif method in EXACT:
+        if method == "milp" and not inst.disjoint:
+            raise ValueError("milp requires disjoint events, use safe")
+        outcome = EXACT[method](inst, budget)
+        sigma, reported, evaluations, found = outcome.sigma, outcome.objective, 1, outcome.time
+        extra = {"bound": outcome.bound, "status": outcome.status}
+    elif method == "random":
+        sigma, reported, evaluations, found = baselines.random_search(inst, budget, seed)
+    elif method == "coevo":
+        settings = build(coevo.CoevoParams, params)
+        run = coevo.run(inst, budget, seed, settings)
+        sigma, reported, evaluations, found, history = run.sigma, run.value, run.evaluations, run.time_to_best, run.history
+        params = asdict(settings)
+    elif method == "decoder":
+        settings = build(decoder.DecoderParams, params)
+        run = decoder.run(inst, budget, seed, settings)
+        sigma, reported, evaluations, found, history = run.sigma, run.value, run.evaluations, run.time_to_best, run.history
+        params = asdict(settings)
+    elif method in {"ga", "nested"}:
+        settings = build(ga.GAParams, params)
+        run = ga.run(inst, budget, seed, settings, local_search=method == "ga")
+        sigma, reported, evaluations, found, history = run.sigma, run.value, run.evaluations, run.time_to_best, run.history
+        params = asdict(settings)
+    else:
+        raise ValueError(f"unknown method {method}")
+    if sigma is None:
+        certified, worst_set, cost = None, None, None
+    else:
+        certified, S = certify(inst, sigma)
+        worst_set, cost = S.tolist(), inst.nominal_cost(sigma)
+    record = {
+        "instance": inst.meta.get("name"),
+        "method": method,
+        "seed": seed,
+        "budget": budget,
+        "reported": reported,
+        "certified": certified,
+        "nominal_cost": cost,
+        "worst_set": worst_set,
+        "time_to_best": found,
+        "evaluations": evaluations,
+        "params": params,
+        "commit": commit(),
+        "solution": None if sigma is None else np.asarray(sigma).tolist(),
+        **extra,
+    }
+    return record, history
+
+
+def append(path, record):
+    with open(path, "a") as handle:
+        handle.write(json.dumps(record) + "\n")

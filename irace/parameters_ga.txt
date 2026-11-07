@@ -1,0 +1,7 @@
+pop_size    "--pop_size "    i (20, 200)
+tournament  "--tournament "  i (2, 8)
+p_cross     "--p_cross "     r (0.5, 1.0)
+p_mut       "--p_mut "       r (0.05, 0.5)
+p_ls        "--p_ls "        r (0.0, 1.0)
+ls_passes   "--ls_passes "   i (1, 5)
+elite       "--elite "       i (1, 5)
