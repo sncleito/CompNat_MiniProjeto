@@ -89,6 +89,12 @@ def next_adversaries(adversaries, fitness, params, K, rng):
     return np.array(children, np.int64)
 
 
+def complete(S, K, g):
+    S = list(dict.fromkeys(int(k) for k in S))
+    S += [k for k in range(K) if k not in S][:g - len(S)]
+    return tuple(sorted(S))
+
+
 def run(inst, budget, seed, params=CoevoParams()):
     rng = np.random.default_rng(seed)
     clock = Clock(budget)
@@ -107,12 +113,12 @@ def run(inst, budget, seed, params=CoevoParams()):
         evaluations += len(plans)
         for i in np.argsort(plan_fitness)[:params.elite]:
             column = int(damage[i].argmax())
-            key = tuple(adversaries[column]) if column < len(adversaries) else tuple(stored[column - len(adversaries)])
-            archive[key] = generation
+            chosen = adversaries[column] if column < len(adversaries) else stored[column - len(adversaries)]
+            archive[complete(chosen, inst.K, inst.budget)] = generation
         if generation % params.certify_every == 0:
             leader = plans[int(plan_fitness.argmin())]
             value, S = certify(inst, leader)
-            archive[tuple(S)] = generation
+            archive[complete(S, inst.K, inst.budget)] = generation
             if value < best_value:
                 best, best_value, found = leader.copy(), value, clock.elapsed()
         while len(archive) > params.archive:

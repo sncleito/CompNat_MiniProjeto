@@ -163,8 +163,7 @@ def compressed_coverage(inst, sigma):
 def worst(inst, sigma):
     if inst.disjoint:
         return worst_disjoint(sigma, inst.cf, inst.pf, inst.event_of_pair, inst.n, inst.K, inst.budget)
-    cover, w = compressed_coverage(inst, sigma)
-    return inst.nominal_cost(sigma) + enumerate_worst(cover, w, inst.budget)[0]
+    return certify(inst, sigma)[0]
 
 
 def certify(inst, sigma):

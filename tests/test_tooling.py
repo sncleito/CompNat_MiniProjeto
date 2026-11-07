@@ -60,7 +60,7 @@ def test_resume_drops_a_truncated_last_line(tmp_path):
 def test_price_of_robustness_needs_the_nominal_reference():
     import pandas as pd
     from scripts.analyze import price_of_robustness
-    base = {"instance": "a", "kind": "synthetic", "n": 20, "K": 5, "gamma": 2, "alpha": 3}
+    base = {"instance": "a", "overlap": 0, "kind": "synthetic", "n": 20, "K": 5, "gamma": 2, "alpha": 3}
     table = pd.DataFrame([
         {**base, "method": "ga", "certified": 90.0, "nominal_cost": 60.0},
         {**base, "method": "nominal", "certified": 120.0, "nominal_cost": 50.0},
@@ -68,3 +68,24 @@ def test_price_of_robustness_needs_the_nominal_reference():
     assert price_of_robustness(table[table["method"] == "ga"]) is None
     row = price_of_robustness(table).set_index("method").loc["ga"]
     assert row["cost_increase"] == 0.2 and row["worst_reduction"] == 0.25
+
+
+def test_sanity_flags_inconsistent_reports():
+    import pandas as pd
+    from scripts.analyze import sanity
+    df = pd.DataFrame([
+        {"method": "ga", "certified": 100.0, "reported": 100.0},
+        {"method": "ga", "certified": 100.0, "reported": 90.0},
+        {"method": "safe", "certified": 100.0, "reported": 120.0},
+        {"method": "milp", "certified": None, "reported": None, "status": 1},
+    ])
+    _, problems = sanity(df)
+    assert any(p.startswith("ga: 1 runs report a value below") for p in problems)
+    assert not any(p.startswith("safe") for p in problems)
+    assert any(p.startswith("milp: 1 runs without a solution") for p in problems)
+
+
+def test_archive_keys_always_have_gamma_events():
+    from rap.coevo import complete
+    assert complete([3], 6, 3) == (0, 1, 3)
+    assert complete([5, 2, 4], 6, 3) == (2, 4, 5)

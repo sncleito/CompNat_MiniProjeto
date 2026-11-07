@@ -48,7 +48,7 @@ Podman: `ENGINE=podman bash run.sh ...`.
 | `tune-ga`, `tune-decoder` | irace tuning, best configuration merged into `results/irace/best_params.json` |
 | `main`, `overlap` | Batch runs, analysis and figures |
 | `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |
-| `report SET=...` | Tables in `results/tables`, figures in `results/figs` |
+| `report SET=...` | Tables in `results/tables` (including `<set>_sanity.csv`), figures in `results/figs`, warnings printed in the log |
 | `environment` | Python, packages, R, irace, CPU count and revision in `results/environment` |
 
 Methods: nominal, strict, averaged, milp, safe, random, ga, nested, decoder, coevo.

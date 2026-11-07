@@ -10,6 +10,9 @@ import pandas as pd
 from scipy.stats import wilcoxon
 
 REFERENCES = ("ga", "decoder", "coevo")
+EXACT_REPORT = {"ga", "nested", "decoder", "coevo", "random", "milp"}
+TOLERANCE = 1e-4
+EVENTS = {0: "disjoint events", 1: "overlapping events"}
 
 
 def load(set_name, manifest):
@@ -29,7 +32,7 @@ def holm(pvalues):
 
 
 def per_instance(df):
-    keys = ["instance", "kind", "n", "K", "gamma", "alpha", "method"]
+    keys = ["instance", "overlap", "kind", "n", "K", "gamma", "alpha", "method"]
     table = df.groupby(keys).agg(certified=("certified", "median"), best=("certified", "min"),
                                  nominal_cost=("nominal_cost", "median"),
                                  time_to_best=("time_to_best", "median"), runs=("seed", "count")).reset_index()
@@ -51,13 +54,15 @@ def price_of_robustness(table):
     merged = table.merge(nominal, on="instance")
     merged["cost_increase"] = (merged["nominal_cost"] - merged["cost_nominal"]) / merged["cost_nominal"]
     merged["worst_reduction"] = (merged["worst_nominal"] - merged["certified"]) / merged["worst_nominal"]
-    return merged.groupby(["kind", "gamma", "method"])[["cost_increase", "worst_reduction"]].mean().reset_index()
+    merged["budget_ratio"] = merged["gamma"] / merged["K"]
+    keys = ["overlap", "kind", "K", "gamma", "budget_ratio", "method"]
+    return merged.groupby(keys)[["cost_increase", "worst_reduction"]].mean().reset_index()
 
 
 def tests(table):
     rows = []
-    wide = table.pivot_table(index=["kind", "n", "instance"], columns="method", values="certified")
-    for (kind, n), block in wide.groupby(level=["kind", "n"]):
+    wide = table.pivot_table(index=["overlap", "kind", "n", "instance"], columns="method", values="certified")
+    for (overlap, kind, n), block in wide.groupby(level=["overlap", "kind", "n"]):
         for reference in REFERENCES:
             if reference not in block:
                 continue
@@ -66,11 +71,13 @@ def tests(table):
                     continue
                 pair = block[[reference, other]].dropna()
                 diff = pair[reference] - pair[other]
+                if len(diff) == 0:
+                    continue
                 if len(diff) < 2 or np.all(diff == 0):
                     p = 1.0
                 else:
                     p = float(wilcoxon(diff).pvalue)
-                rows.append({"kind": kind, "n": n, "reference": reference, "other": other, "instances": len(diff),
+                rows.append({"overlap": overlap, "kind": kind, "n": n, "reference": reference, "other": other, "instances": len(diff),
                              "wins": int((diff < 0).sum()), "ties": int((diff == 0).sum()),
                              "losses": int((diff > 0).sum()), "p": p})
     result = pd.DataFrame(rows)
@@ -79,6 +86,32 @@ def tests(table):
         for reference, idx in result.groupby("reference").groups.items():
             result.loc[idx, "p_holm"] = holm(result.loc[idx, "p"].to_numpy())
     return result
+
+
+def sanity(df):
+    rows = []
+    for method, block in df.groupby("method"):
+        solved = block["certified"].notna()
+        row = {"method": method, "runs": len(block), "without_solution": int((~solved).sum())}
+        if "reported" in block and block["reported"].notna().any():
+            both = block[solved & block["reported"].notna()]
+            gap = (both["reported"] - both["certified"]) / both["certified"].abs().clip(lower=1)
+            row["reported_below_certified"] = int((gap < -TOLERANCE).sum())
+            row["reported_above_certified"] = int((gap > TOLERANCE).sum())
+        if "status" in block:
+            for status, count in block["status"].dropna().astype(int).value_counts().items():
+                row[f"status_{status}"] = int(count)
+        rows.append(row)
+    table = pd.DataFrame(rows).fillna(0)
+    problems = []
+    for row in rows:
+        if row.get("reported_below_certified"):
+            problems.append(f"{row['method']}: {row['reported_below_certified']} runs report a value below the certified worst case")
+        if row["method"] in EXACT_REPORT and row.get("reported_above_certified"):
+            problems.append(f"{row['method']}: {row['reported_above_certified']} runs report a value above the certified worst case")
+        if row["without_solution"]:
+            problems.append(f"{row['method']}: {row['without_solution']} runs without a solution")
+    return table, problems
 
 
 def main():
@@ -90,7 +123,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     df = load(args.set, args.manifest)
     table = per_instance(df)
-    summary = table.groupby(["kind", "n", "method"])["gap_best"].agg(["mean", "max"]).reset_index()
+    summary = table.groupby(["overlap", "kind", "n", "method"])["gap_best"].agg(["mean", "max"]).reset_index()
     table.to_csv(out / f"{args.set}_per_instance.csv", index=False)
     summary.to_csv(out / f"{args.set}_gap_summary.csv", index=False)
     price = price_of_robustness(table)
@@ -101,9 +134,16 @@ def main():
     else:
         price.to_csv(price_path, index=False)
     tests(table).to_csv(out / f"{args.set}_wilcoxon.csv", index=False)
-    pivot = summary.pivot_table(index=["kind", "n"], columns="method", values="mean")
-    print("mean gap to best known value by kind and n")
-    print((100 * pivot).round(2).to_string())
+    checks, problems = sanity(df)
+    checks.to_csv(out / f"{args.set}_sanity.csv", index=False)
+    for overlap, block in summary.groupby("overlap"):
+        pivot = block.pivot_table(index=["kind", "n"], columns="method", values="mean")
+        print(f"mean gap to best known value (%), {EVENTS[int(overlap)]}")
+        print((100 * pivot).round(2).to_string())
+        print()
+    print("sanity checks:", "ok" if not problems else "")
+    for problem in problems:
+        print(f"  WARNING {problem}")
 
 
 if __name__ == "__main__":

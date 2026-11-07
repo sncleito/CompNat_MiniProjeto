@@ -93,3 +93,15 @@ def test_instance_round_trip(tmp_path):
     assert np.array_equal(back.c, inst.c) and np.array_equal(back.p, inst.p)
     assert all(np.array_equal(a, b) for a, b in zip(back.events, inst.events))
     assert back.gamma == inst.gamma and back.meta["name"] == "x"
+
+
+def test_methods_respect_the_time_budget():
+    import time
+    disjoint = make("synthetic", 120, 10, 3, 3, False, 5)
+    for runner in (lambda: ga.run(disjoint, 1.0, 1), lambda: decoder.run(disjoint, 1.0, 1)):
+        start = time.perf_counter()
+        runner()
+        assert time.perf_counter() - start < 2.0
+    start = time.perf_counter()
+    solve_disjoint(disjoint, 1.0)
+    assert time.perf_counter() - start < 2.5

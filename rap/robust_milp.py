@@ -5,14 +5,14 @@ import numpy as np
 from rsome import ro
 from rsome.lp import Solution
 from scipy.optimize import Bounds, LinearConstraint, milp
-from scipy.sparse import csr_matrix
+from scipy.sparse import coo_matrix, csr_matrix, hstack, vstack
 
 
 class Highs:
     """RSOME solver interface for scipy.optimize.milp with a time limit."""
 
-    def __init__(self, time_limit):
-        self.time_limit = time_limit
+    def __init__(self, deadline):
+        self.deadline = deadline
         self.result = None
 
     def solve(self, formula, display=False, log=False, params={}):
@@ -28,7 +28,7 @@ class Highs:
             constraints=LinearConstraint(formula.linear, lower, upper),
             bounds=Bounds(lb, ub),
             integrality=(formula.vtype != "C").astype(int),
-            options={"time_limit": self.time_limit},
+            options={"time_limit": remaining(self.deadline)},
         )
         if self.result.x is None:
             return None
@@ -36,13 +36,27 @@ class Highs:
                         self.result.status, time.perf_counter() - start)
 
 
+def remaining(deadline):
+    return max(0.1, deadline - time.perf_counter())
+
+
 @dataclass
 class MilpOutcome:
     sigma: np.ndarray | None
-    objective: float
-    bound: float
+    objective: float | None
+    bound: float | None
     status: int
     time: float
+
+
+def outcome(result, n, start):
+    bound = result.mip_dual_bound
+    bound = float(bound) if bound is not None and np.isfinite(bound) else None
+    elapsed = time.perf_counter() - start
+    if result.x is None:
+        return MilpOutcome(None, None, bound, result.status, elapsed)
+    sigma = result.x[:n * n].reshape(n, n).argmax(axis=1).astype(np.int64)
+    return MilpOutcome(sigma, float(result.fun), bound, result.status, elapsed)
 
 
 def assignment_model(inst):
@@ -53,23 +67,8 @@ def assignment_model(inst):
     return model, x
 
 
-def finish(model, x, solver, n, elapsed):
-    result = solver.result
-    bound = float(result.mip_dual_bound) if result.mip_dual_bound is not None else -np.inf
-    if result.x is None:
-        return MilpOutcome(None, np.inf, bound, result.status, elapsed)
-    sigma = x.get().reshape(n, n).argmax(axis=1).astype(np.int64)
-    return MilpOutcome(sigma, float(model.get()), bound, result.status, elapsed)
-
-
-def solve_timed(model, x, n, time_limit):
-    start = time.perf_counter()
-    solver = Highs(time_limit)
-    model.solve(solver, display=False)
-    return finish(model, x, solver, n, time.perf_counter() - start)
-
-
 def solve_disjoint(inst, time_limit):
+    start = time.perf_counter()
     model, x = assignment_model(inst)
     penalty = model.dvar(inst.K)
     lam = model.rvar(inst.K)
@@ -78,24 +77,59 @@ def solve_disjoint(inst, time_limit):
         P[k, event] = inst.pf[event]
     model.minmax(inst.cf @ x + lam @ penalty, lam >= 0, lam <= 1, lam.sum() <= inst.gamma)
     model.st(penalty == P @ x)
-    return solve_timed(model, x, inst.n, time_limit)
+    solver = Highs(start + time_limit)
+    model.solve(solver, display=False)
+    result = solver.result
+    bound = result.mip_dual_bound
+    bound = float(bound) if bound is not None and np.isfinite(bound) else None
+    if result.x is None:
+        return MilpOutcome(None, None, bound, result.status, time.perf_counter() - start)
+    sigma = x.get().reshape(inst.n, inst.n).argmax(axis=1).astype(np.int64)
+    return MilpOutcome(sigma, float(model.get()), bound, result.status, time.perf_counter() - start)
+
+
+def assignment_rows(n):
+    agents = coo_matrix((np.ones(n * n), (np.repeat(np.arange(n), n), np.arange(n * n))), shape=(n, n * n))
+    tasks = coo_matrix((np.ones(n * n), (np.tile(np.arange(n), n), np.arange(n * n))), shape=(n, n * n))
+    return vstack([agents, tasks])
 
 
 def solve_overlap_safe(inst, time_limit):
+    start = time.perf_counter()
+    n, K, nn = inst.n, inst.K, inst.n * inst.n
     pairs = np.flatnonzero(inst.vulnerable)
-    incidence = np.zeros((len(pairs), inst.K))
-    position = {pair: row for row, pair in enumerate(pairs)}
-    for k, event in enumerate(inst.events):
-        incidence[[position[e] for e in event], k] = 1
-    model, x = assignment_model(inst)
-    exposed = model.dvar(len(pairs))
-    lam = model.rvar(inst.K)
-    zeta = model.rvar(len(pairs))
-    model.minmax(inst.cf @ x + zeta @ exposed,
-                 lam >= 0, lam <= 1, lam.sum() <= inst.gamma,
-                 zeta >= 0, zeta <= 1, zeta <= incidence @ lam)
-    model.st(exposed == inst.pf[pairs] * x[pairs])
-    return solve_timed(model, x, inst.n, time_limit)
+    m = len(pairs)
+    column = np.full(nn, -1, np.int64)
+    column[pairs] = np.arange(m)
+    exposure = hstack([
+        coo_matrix((-inst.pf[pairs], (np.arange(m), pairs)), shape=(m, nn)),
+        coo_matrix((np.ones(m), (np.arange(m), np.arange(m))), shape=(m, m)),
+        coo_matrix((np.ones(m), (np.arange(m), np.arange(m))), shape=(m, m)),
+        coo_matrix((m, K + 1)),
+    ])
+    rows = np.concatenate([np.full(len(event), k) for k, event in enumerate(inst.events)])
+    cols = np.concatenate([column[event] for event in inst.events])
+    events = hstack([
+        coo_matrix((K, nn)),
+        coo_matrix((-np.ones(len(rows)), (rows, cols)), shape=(K, m)),
+        coo_matrix((K, m)),
+        coo_matrix((np.ones(K), (np.arange(K), np.arange(K))), shape=(K, K)),
+        coo_matrix(np.ones((K, 1))),
+    ])
+    assignment = hstack([assignment_rows(n), coo_matrix((2 * n, 2 * m + K + 1))])
+    objective = np.concatenate([inst.cf, np.zeros(m), np.ones(m), np.ones(K), [inst.budget]])
+    result = milp(
+        objective,
+        constraints=[
+            LinearConstraint(csr_matrix(assignment), 1, 1),
+            LinearConstraint(csr_matrix(exposure), 0, np.inf),
+            LinearConstraint(csr_matrix(events), 0, np.inf),
+        ],
+        bounds=Bounds(np.zeros(nn + 2 * m + K + 1), np.concatenate([np.ones(nn), np.full(2 * m + K + 1, np.inf)])),
+        integrality=np.concatenate([np.ones(nn), np.zeros(2 * m + K + 1)]),
+        options={"time_limit": remaining(start + time_limit)},
+    )
+    return outcome(result, n, start)
 
 
 def max_coverage(cover, w, g, time_limit=None):

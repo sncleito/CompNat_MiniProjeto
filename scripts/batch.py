@@ -3,6 +3,8 @@
 import argparse
 import csv
 import json
+import sys
+import traceback
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -62,12 +64,15 @@ def worker_init():
 
 def task(args):
     path, method, seed, budget, params, history_dir, jobs = args
-    inst = load(path)
-    record, history = execute(inst, method, seed, budget, params)
+    try:
+        inst = load(path)
+        record, history = execute(inst, method, seed, budget, params)
+    except Exception:
+        return None, f"{Path(path).stem} {method} s{seed}\n{traceback.format_exc()}"
     record["jobs"] = jobs
     if history_dir and history:
         Path(history_dir, f"{inst.meta['name']}_{method}_{seed}.json").write_text(json.dumps(history))
-    return record
+    return record, None
 
 
 def main():
@@ -95,10 +100,17 @@ def main():
     tasks = plan(rows, args.methods.split(","), args.seeds, args.budget_divisor, params, finished,
                  args.history_dir, args.history_seeds, args.jobs)
     print(f"{len(tasks)} runs pending, {len(finished)} already done, params {json.dumps(params)}", flush=True)
+    failures = 0
     with Pool(args.jobs, initializer=worker_init) as pool:
-        for k, record in enumerate(pool.imap_unordered(task, tasks), 1):
+        for k, (record, error) in enumerate(pool.imap_unordered(task, tasks), 1):
+            if error:
+                failures += 1
+                print(f"[{k}/{len(tasks)}] FAILED {error}", flush=True)
+                continue
             append(out, record)
             print(f"[{k}/{len(tasks)}] {record['instance']} {record['method']} s{record['seed']} -> {record['certified']}", flush=True)
+    if failures:
+        sys.exit(f"{failures} runs failed, see FAILED lines above. Rerunning the same command retries only them.")
 
 
 if __name__ == "__main__":

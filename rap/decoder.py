@@ -12,7 +12,7 @@ class DecoderParams:
     mu: int = 5
     offspring: int = 20
     step: float = 0.2
-    polish_passes: int = 50
+    polish_passes: int = 5
 
 
 class Decoder:
@@ -41,7 +41,18 @@ def run(inst, budget, seed, params=DecoderParams()):
         evaluations += 1
         if value < best_value:
             best, best_value, found = sigma, value, clock.elapsed()
+            polish()
         return value
+
+    def polish():
+        nonlocal best, best_value, found
+        if not inst.disjoint or params.polish_passes == 0 or clock.expired():
+            return
+        sigma = best.copy()
+        value = two_swap(sigma, inst.cf, inst.pf, inst.event_of_pair, inst.n, inst.K,
+                         inst.budget, params.polish_passes, seed + evaluations)
+        if value < best_value:
+            best, best_value, found = sigma, value, clock.elapsed()
 
     starts = [np.full(inst.K, inst.budget / inst.K), np.zeros(inst.K), np.ones(inst.K)]
     while len(starts) < params.mu:
@@ -67,14 +78,9 @@ def run(inst, budget, seed, params=DecoderParams()):
         history.append({
             "generation": len(history),
             "time": clock.elapsed(),
-            "best": float(fitness.min()),
+            "best": float(best_value),
+            "population_best": float(fitness.min()),
             "mean": float(fitness.mean()),
             "step": step,
         })
-    if inst.disjoint and params.polish_passes > 0:
-        sigma = best.copy()
-        value = two_swap(sigma, inst.cf, inst.pf, inst.event_of_pair, inst.n, inst.K,
-                         inst.budget, params.polish_passes, seed)
-        if value < best_value:
-            best, best_value, found = sigma, value, clock.elapsed()
     return Run(best, best_value, evaluations, found, history)

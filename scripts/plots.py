@@ -13,35 +13,40 @@ import matplotlib.pyplot as plt
 EXCLUDED = {"random"}
 
 
+def label(overlap, kind):
+    return f"{kind}_{'overlap' if overlap else 'disjoint'}"
+
+
 def gap_by_n(summary, out, set_name):
     summary = summary[~summary["method"].isin(EXCLUDED)]
-    for kind, block in summary.groupby("kind"):
+    for (overlap, kind), block in summary.groupby(["overlap", "kind"]):
         figure, axis = plt.subplots(figsize=(6, 4))
         for method, series in block.groupby("method"):
             axis.plot(series["n"], 100 * series["mean"], marker="o", label=method)
         axis.set_xlabel("n")
         axis.set_ylabel("gap ao melhor valor conhecido (%)")
-        axis.set_title(f"{kind}: gap médio por n")
+        axis.set_title(f"{label(overlap, kind)}: gap médio por n")
         axis.grid(alpha=0.3)
         axis.legend(fontsize=8)
         figure.tight_layout()
-        figure.savefig(out / f"{set_name}_gap_{kind}.png", dpi=150)
+        figure.savefig(out / f"{set_name}_gap_{label(overlap, kind)}.png", dpi=150)
         plt.close(figure)
 
 
 def price(table, out, set_name):
     table = table[~table["method"].isin(EXCLUDED)]
-    for kind, block in table.groupby("kind"):
+    for (overlap, kind), block in table.groupby(["overlap", "kind"]):
         figure, axis = plt.subplots(figsize=(6, 4))
         for method, series in block.groupby("method"):
-            axis.plot(series["gamma"], 100 * series["worst_reduction"], marker="o", label=method)
-        axis.set_xlabel("Γ")
+            curve = series.groupby("budget_ratio")["worst_reduction"].mean()
+            axis.plot(curve.index, 100 * curve.values, marker="o", label=method)
+        axis.set_xlabel("Γ/K")
         axis.set_ylabel("redução do pior caso vs. nominal (%)")
-        axis.set_title(f"{kind}: valor da robustez por Γ")
+        axis.set_title(f"{label(overlap, kind)}: valor da robustez por Γ/K")
         axis.grid(alpha=0.3)
         axis.legend(fontsize=8)
         figure.tight_layout()
-        figure.savefig(out / f"{set_name}_robustness_{kind}.png", dpi=150)
+        figure.savefig(out / f"{set_name}_robustness_{label(overlap, kind)}.png", dpi=150)
         plt.close(figure)
 
 
@@ -49,18 +54,17 @@ def convergence(history_dir, out, set_name):
     files = sorted(Path(history_dir).glob("*.json"))
     if not files:
         return
-    instance = files[0].name.split("_")[0:5]
-    prefix = "_".join(instance)
+    instance = files[0].stem.rsplit("_", 2)[0]
     figure, axis = plt.subplots(figsize=(6, 4))
     for path in files:
-        if not path.name.startswith(prefix):
+        if path.stem.rsplit("_", 2)[0] != instance:
             continue
         history = json.loads(path.read_text())
         key = "best" if "best" in history[0] else "best_certified"
-        axis.plot([h["time"] for h in history], [h[key] for h in history], label=path.stem[len(prefix) + 1:])
+        axis.plot([h["time"] for h in history], [h[key] for h in history], label=path.stem[len(instance) + 1:])
     axis.set_xlabel("tempo (s)")
     axis.set_ylabel("melhor pior caso")
-    axis.set_title(prefix)
+    axis.set_title(instance)
     axis.grid(alpha=0.3)
     axis.legend(fontsize=7)
     figure.tight_layout()

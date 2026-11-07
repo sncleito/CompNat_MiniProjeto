@@ -48,7 +48,7 @@ def main():
     if manifest.exists():
         rows = [r for r in csv.DictReader(manifest.open()) if r["set"] != args.set]
     for kind, n, K, g, alpha, overlap, index in grid(args.set):
-        name = label(kind, n, K, g, alpha, overlap, index)
+        name = f"{args.set}_{label(kind, n, K, g, alpha, overlap, index)}"
         path = out / f"{name}.npz"
         seed = zlib.crc32(f"{name}:{args.set}".encode())
         if not path.exists():

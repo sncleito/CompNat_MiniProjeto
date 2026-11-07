@@ -1,4 +1,4 @@
 mu              "--mu "              i (1, 10)
 offspring       "--offspring "       i (4, 40)
 step            "--step "            r (0.02, 0.5)
-polish_passes   "--polish_passes "   i (0, 50)
+polish_passes   "--polish_passes "   i (0, 10)
