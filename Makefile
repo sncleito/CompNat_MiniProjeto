@@ -1,9 +1,30 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -eo pipefail -c
 export PYTHONDONTWRITEBYTECODE=1
-JOBS ?= 4
+
+JOBS ?= $(shell nproc)
 SEEDS ?= 30
+SET ?= pilot
+METHODS ?= nominal,strict,averaged,milp,random,ga,decoder
+INSTANCES ?= all
+PARAMS_FILE := results/irace/best_params.json
+PARAMS = $(if $(wildcard $(PARAMS_FILE)),--params-file $(PARAMS_FILE))
+DISJOINT_METHODS := nominal,strict,averaged,milp,random,ga,decoder
+OVERLAP_METHODS := nominal,averaged,safe,random,nested,coevo,decoder
+
+.PHONY: test environment instances tuning-list pilot scale main overlap run report clean
 
 test:
 	python3 -m pytest
+
+environment:
+	mkdir -p results/environment
+	python3 --version > results/environment/python.txt
+	uv pip freeze --python "$$(command -v python3)" > results/environment/python-packages.txt
+	Rscript -e 'cat(R.version.string, "\n")' > results/environment/r.txt
+	Rscript -e 'cat(as.character(packageVersion("irace")), "\n")' > results/environment/irace.txt
+	nproc > results/environment/cpus.txt
+	echo "$$RAP_COMMIT" > results/environment/commit.txt
 
 instances:
 	python3 -m scripts.generate --set tuning
@@ -11,31 +32,40 @@ instances:
 	python3 -m scripts.generate --set overlap
 
 tuning-list:
-	grep ",tuning," data/instances/manifest.csv | cut -d, -f1 | sed 's/$$/.npz/' > irace/tuning_instances.txt
+	grep ",tuning," data/instances/manifest.csv | cut -d, -f1 | sed 's/$$/.npz/' > data/instances/tuning_instances.txt
 
-tune-ga:
-	echo ga > scripts/target_method.txt
-	cd irace && Rscript -e 'library(irace); irace(readScenario("scenario_ga.txt"))'
+check-%: tuning-list
+	RAP_TARGET_METHOD=$* irace --scenario irace/scenario.txt --parameter-file $(CURDIR)/irace/parameters_$*.txt --check
 
-tune-decoder:
-	echo decoder > scripts/target_method.txt
-	cd irace && Rscript -e 'library(irace); irace(readScenario("scenario_decoder.txt"))'
+tune-%: tuning-list
+	mkdir -p results/irace/$*
+	RAP_TARGET_METHOD=$* irace --scenario irace/scenario.txt --parameter-file $(CURDIR)/irace/parameters_$*.txt \
+		--exec-dir $(CURDIR)/results/irace/$* --parallel $(JOBS) | tee results/irace/$*/irace.out
+	python3 -m scripts.irace_best --method $* --log results/irace/$*/irace.out --into $(PARAMS_FILE)
 
 pilot:
 	python3 -m scripts.generate --set pilot
-	python3 -m scripts.batch --set pilot --methods nominal,strict,averaged,milp,random,ga,decoder --seeds 3 --jobs $(JOBS)
-	python3 -m scripts.analyze --set pilot
-	python3 -m scripts.plots --set pilot
+	$(MAKE) run SET=pilot METHODS=$(DISJOINT_METHODS) SEEDS=3
+
+scale:
+	python3 -m scripts.generate --set scale
+	$(MAKE) run SET=scale METHODS=averaged,milp,ga,decoder INSTANCES=disjoint SEEDS=3
+	$(MAKE) run SET=scale METHODS=safe,nested,coevo INSTANCES=overlap SEEDS=3
 
 main:
-	python3 -m scripts.batch --set main --methods nominal,strict,averaged,milp,random,ga,decoder --seeds $(SEEDS) --jobs $(JOBS)
-	python3 -m scripts.analyze --set main
-	python3 -m scripts.plots --set main
+	$(MAKE) run SET=main METHODS=$(DISJOINT_METHODS)
 
 overlap:
-	python3 -m scripts.batch --set overlap --methods nominal,averaged,safe,random,nested,coevo,decoder --seeds $(SEEDS) --jobs $(JOBS)
-	python3 -m scripts.analyze --set overlap
-	python3 -m scripts.plots --set overlap
+	$(MAKE) run SET=overlap METHODS=$(OVERLAP_METHODS)
+
+run:
+	python3 -m scripts.batch --set $(SET) --methods $(METHODS) --instances $(INSTANCES) --seeds $(SEEDS) \
+		--jobs $(JOBS) $(PARAMS) --history-dir results/history/$(SET)
+	$(MAKE) report SET=$(SET)
+
+report:
+	python3 -m scripts.analyze --set $(SET)
+	python3 -m scripts.plots --set $(SET) --history-dir results/history/$(SET)
 
 clean:
-	find . -name __pycache__ -type d -exec rm -rf {} +
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

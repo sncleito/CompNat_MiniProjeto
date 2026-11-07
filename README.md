@@ -1,22 +1,61 @@
 # robust-ap
 
-Alocação robusta com pares proibidos incertos: algoritmos evolucionários, baselines e modelos exatos (RSOME + HiGHS).
+Robust assignment with uncertain forbidden pairs: evolutionary algorithms, baselines and exact robust models (RSOME and HiGHS).
 
-## Instalação
+## Reproducing the experiments
 
-    pip install -r requirements.txt
+Everything runs inside one container. The host needs only Docker (or Podman) and bash.
 
-## Uso
+    bash run.sh build                      # build the image in the background
+    bash run.sh start test                 # unit tests
+    bash run.sh start scale                # scale pilot (n = 200, 400)
+    bash run.sh start instances            # tuning, main and overlap instance sets
+    bash run.sh start check-ga             # validate the irace setup
+    bash run.sh start tune-ga              # irace, writes results/irace/best_params.json
+    bash run.sh start tune-decoder
+    bash run.sh start main JOBS=8          # main experiment, uses the tuned parameters
+    bash run.sh start overlap JOBS=8       # overlapping-events extension
+    bash run.sh start environment          # exact versions in results/environment
 
-    make test                                   # testes
-    make pilot JOBS=4                           # grade pequena, 3 sementes, tabelas e figuras
-    make instances && make main JOBS=8          # grade principal (caso disjunto)
-    make overlap JOBS=8                         # extensão (eventos sobrepostos)
-    make tuning-list && make tune-ga            # ajuste com irace (requer R + irace)
+    bash run.sh status                     # active runs and the last line of recent logs
+    bash run.sh follow [run]               # tail a log (latest by default)
+    bash run.sh stop <run>
+    bash run.sh shell                      # interactive shell in the image, for debugging
 
-Uma execução avulsa:
+`start` runs one make target in a detached container and returns immediately. The run keeps going after the terminal closes. Its output goes to `logs/<run>.log` on the host: a header with the image id and code revision, the full output, and a last line with the exit code. `data/`, `results/` and `logs/` are mounted from the host, so nothing is lost when the container exits. A second run of the same target is refused while the first is active, and an interrupted batch resumes where it stopped.
 
-    python3 -m rap.cli run --instance data/instances/syn_n50_K10_G3_a3_dis_i0.npz --method ga --seed 1 --budget 5
+Podman: `ENGINE=podman bash run.sh ...`.
 
-Métodos: nominal, strict, averaged, milp, safe, random, ga, nested, decoder, coevo.
-Resultados em `results/raw/<set>.jsonl`, tabelas em `results/tables`, figuras em `results/figs`.
+## What is pinned
+
+| Component | Version | Where |
+|---|---|---|
+| R and CRAN packages, including irace | R 4.4.3 with its frozen CRAN snapshot | `rocker/r-ver:4.4.3` in `Dockerfile` |
+| Python | 3.12.3 | installed by uv 0.5.11 in `Dockerfile` |
+| Python packages | exact versions | `requirements.lock` |
+| Code | git revision | image label, recorded in every result as `commit` |
+
+`bash run.sh start` warns when the image was built from a different revision than the working tree. For publication, also pin the base image by digest after the first build: take `docker image inspect rocker/r-ver:4.4.3 --format '{{index .RepoDigests 0}}'` and use it in the `FROM` line.
+
+## Make targets (run inside the container)
+
+| Target | What it does |
+|---|---|
+| `test` | Unit tests |
+| `pilot`, `scale` | Small pilot, and pilot at n = 200 and 400 |
+| `instances` | Generates the tuning, main and overlap sets |
+| `check-ga`, `check-decoder` | `irace --check` on the scenario |
+| `tune-ga`, `tune-decoder` | irace tuning, best configuration merged into `results/irace/best_params.json` |
+| `main`, `overlap` | Batch runs, analysis and figures |
+| `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |
+| `report SET=...` | Tables in `results/tables`, figures in `results/figs` |
+| `environment` | Python, packages, R, irace, CPU count and revision in `results/environment` |
+
+Methods: nominal, strict, averaged, milp, safe, random, ga, nested, decoder, coevo.
+
+## Development without containers
+
+    pip install -r requirements.lock
+    make test
+
+Results reported in the paper come only from container runs.

@@ -1,0 +1,7 @@
+data/
+results/
+logs/
+.git/
+**/__pycache__/
+*.pyc
+*.zip

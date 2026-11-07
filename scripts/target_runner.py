@@ -1,6 +1,7 @@
-"""irace target runner: python scripts/target_runner.py <config_id> <instance_id> <seed> <instance> [--param value ...]"""
+"""irace target runner, method chosen by RAP_TARGET_METHOD: target_runner.py <config_id> <instance_id> <seed> <instance> [--param value ...]"""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -9,9 +10,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rap import evaluate, operators
 from rap.cli import load
 from rap.methods import execute
-
-METHOD = Path(__file__).with_name("target_method.txt").read_text().strip()
-BUDGET_DIVISOR = 10.0
 
 
 def parse(tokens):
@@ -23,11 +21,15 @@ def parse(tokens):
 
 
 def main():
+    method = os.environ.get("RAP_TARGET_METHOD")
+    if not method:
+        sys.exit("RAP_TARGET_METHOD is not set")
+    divisor = float(os.environ.get("RAP_BUDGET_DIVISOR", "10"))
     _, _, seed, instance, *tokens = sys.argv[1:]
     evaluate.warmup()
     operators.warmup()
     inst = load(instance)
-    record, _ = execute(inst, METHOD, int(seed), inst.n / BUDGET_DIVISOR, parse(tokens))
+    record, _ = execute(inst, method, int(seed), inst.n / divisor, parse(" ".join(tokens).split()))
     print(json.dumps(record["certified"]))
 
 

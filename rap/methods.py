@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from dataclasses import asdict, fields
 
@@ -11,9 +12,12 @@ DETERMINISTIC = {"nominal": baselines.nominal, "strict": baselines.strict, "aver
 STOCHASTIC = {"random", "ga", "nested", "coevo", "decoder"}
 EXACT = {"milp": robust_milp.solve_disjoint, "safe": robust_milp.solve_overlap_safe}
 METHODS = sorted(DETERMINISTIC) + sorted(STOCHASTIC) + sorted(EXACT)
+DISJOINT_ONLY = {"milp"}
 
 
 def commit():
+    if os.environ.get("RAP_COMMIT"):
+        return os.environ["RAP_COMMIT"]
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                               text=True, check=True).stdout.strip()
@@ -35,8 +39,8 @@ def execute(inst, method, seed, budget, params):
         sigma = DETERMINISTIC[method](inst)
         reported, evaluations, found = None, 1, 0.0
     elif method in EXACT:
-        if method == "milp" and not inst.disjoint:
-            raise ValueError("milp requires disjoint events, use safe")
+        if method in DISJOINT_ONLY and not inst.disjoint:
+            raise ValueError(f"{method} requires disjoint events, use safe")
         outcome = EXACT[method](inst, budget)
         sigma, reported, evaluations, found = outcome.sigma, outcome.objective, 1, outcome.time
         extra = {"bound": outcome.bound, "status": outcome.status}

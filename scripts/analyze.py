@@ -1,4 +1,4 @@
-"""Usage: python scripts/analyze.py --set pilot  (reads results/raw/<set>.jsonl, writes results/tables/<set>_*.csv)"""
+"""Usage: python -m scripts.analyze --set pilot  (reads results/raw/<set>.jsonl, writes results/tables/<set>_*.csv)"""
 
 import argparse
 import json

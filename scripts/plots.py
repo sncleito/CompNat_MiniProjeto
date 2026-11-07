@@ -1,4 +1,4 @@
-"""Usage: python scripts/plots.py --set main [--history-dir results/history]"""
+"""Usage: python -m scripts.plots --set main [--history-dir results/history/main]"""
 
 import argparse
 import json
@@ -10,8 +10,11 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+EXCLUDED = {"random"}
+
 
 def gap_by_n(summary, out, set_name):
+    summary = summary[~summary["method"].isin(EXCLUDED)]
     for kind, block in summary.groupby("kind"):
         figure, axis = plt.subplots(figsize=(6, 4))
         for method, series in block.groupby("method"):
@@ -27,6 +30,7 @@ def gap_by_n(summary, out, set_name):
 
 
 def price(table, out, set_name):
+    table = table[~table["method"].isin(EXCLUDED)]
     for kind, block in table.groupby("kind"):
         figure, axis = plt.subplots(figsize=(6, 4))
         for method, series in block.groupby("method"):

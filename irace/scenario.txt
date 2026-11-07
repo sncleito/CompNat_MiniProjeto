@@ -1,0 +1,7 @@
+trainInstancesDir = "/work/data/instances"
+trainInstancesFile = "/work/data/instances/tuning_instances.txt"
+targetRunner = "/work/scripts/target_runner.py"
+targetRunnerLauncher = "python3"
+maxExperiments = 1000
+seed = 1
+deterministic = 0

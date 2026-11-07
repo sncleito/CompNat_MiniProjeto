@@ -1,4 +1,4 @@
-"""Usage: python scripts/batch.py --set pilot --methods nominal,ga --seeds 3 --jobs 4"""
+"""Usage: python -m scripts.batch --set pilot --methods nominal,ga --seeds 3 --jobs 4"""
 
 import argparse
 import csv
@@ -8,13 +8,43 @@ from pathlib import Path
 
 from rap import evaluate, operators
 from rap.cli import load
-from rap.methods import STOCHASTIC, append, execute
+from rap.methods import DISJOINT_ONLY, STOCHASTIC, append, execute
 
 
 def done(path):
     if not Path(path).exists():
         return set()
     return {(r["instance"], r["method"], r["seed"]) for r in map(json.loads, open(path))}
+
+
+def load_params(inline, path):
+    params = json.loads(Path(path).read_text()) if path else {}
+    for method, values in json.loads(inline).items():
+        params.setdefault(method, {}).update(values)
+    return params
+
+
+def select(rows, kind):
+    if kind == "all":
+        return rows
+    wanted = "1" if kind == "overlap" else "0"
+    return [r for r in rows if r["overlap"] == wanted]
+
+
+def plan(rows, methods, seeds, divisor, params, finished, history_dir, history_seeds):
+    tasks = []
+    for row in rows:
+        budget = int(row["n"]) / divisor
+        overlap = row["overlap"] == "1"
+        for method in methods:
+            if overlap and method in DISJOINT_ONLY:
+                continue
+            for seed in range(seeds if method in STOCHASTIC else 1):
+                if (row["name"], method, seed) in finished:
+                    continue
+                keep = history_dir if seed < history_seeds else None
+                tasks.append((row["path"], method, seed, budget, params.get(method, {}), keep))
+    return tasks
 
 
 def worker_init():
@@ -36,28 +66,26 @@ def main():
     parser.add_argument("--manifest", default="data/instances/manifest.csv")
     parser.add_argument("--set", required=True)
     parser.add_argument("--methods", required=True)
+    parser.add_argument("--instances", choices=["all", "disjoint", "overlap"], default="all")
     parser.add_argument("--seeds", type=int, default=30)
     parser.add_argument("--budget-divisor", type=float, default=10.0)
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--params", default="{}")
+    parser.add_argument("--params-file")
     parser.add_argument("--out")
     parser.add_argument("--history-dir")
+    parser.add_argument("--history-seeds", type=int, default=3)
     args = parser.parse_args()
     out = args.out or f"results/raw/{args.set}.jsonl"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     if args.history_dir:
         Path(args.history_dir).mkdir(parents=True, exist_ok=True)
-    params = json.loads(args.params)
+    params = load_params(args.params, args.params_file)
     finished = done(out)
-    rows = [r for r in csv.DictReader(open(args.manifest)) if r["set"] == args.set]
-    tasks = []
-    for row in rows:
-        budget = int(row["n"]) / args.budget_divisor
-        for method in args.methods.split(","):
-            for seed in range(args.seeds if method in STOCHASTIC else 1):
-                if (row["name"], method, seed) not in finished:
-                    tasks.append((row["path"], method, seed, budget, params.get(method, {}), args.history_dir))
-    print(f"{len(tasks)} runs pending, {len(finished)} already done")
+    rows = select([r for r in csv.DictReader(open(args.manifest)) if r["set"] == args.set], args.instances)
+    tasks = plan(rows, args.methods.split(","), args.seeds, args.budget_divisor, params, finished,
+                 args.history_dir, args.history_seeds)
+    print(f"{len(tasks)} runs pending, {len(finished)} already done, params {json.dumps(params)}", flush=True)
     with Pool(args.jobs, initializer=worker_init) as pool:
         for k, record in enumerate(pool.imap_unordered(task, tasks), 1):
             append(out, record)
