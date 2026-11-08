@@ -1,0 +1,7 @@
+name,path,set,kind,n,K,gamma,alpha,overlap,seed
+scale_syn_n200_K20_G5_a3_dis_i0,data/instances/scale_syn_n200_K20_G5_a3_dis_i0.npz,scale,synthetic,200,20,5,3,0,1787284427
+scale_syn_n400_K20_G5_a3_dis_i0,data/instances/scale_syn_n400_K20_G5_a3_dis_i0.npz,scale,synthetic,400,20,5,3,0,1431901818
+scale_geo_n200_K20_G5_a3_dis_i0,data/instances/scale_geo_n200_K20_G5_a3_dis_i0.npz,scale,geometric,200,20,5,3,0,1702400664
+scale_geo_n400_K20_G5_a3_dis_i0,data/instances/scale_geo_n400_K20_G5_a3_dis_i0.npz,scale,geometric,400,20,5,3,0,1520848681
+scale_syn_n100_K10_G3_a1_ovl_i0,data/instances/scale_syn_n100_K10_G3_a1_ovl_i0.npz,scale,synthetic,100,10,3,1,1,1068341523
+scale_geo_n100_K10_G3_a1_ovl_i0,data/instances/scale_geo_n100_K10_G3_a1_ovl_i0.npz,scale,geometric,100,10,3,1,1,810729536
