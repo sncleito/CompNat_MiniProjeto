@@ -1,0 +1,11 @@
+{
+  "ga": {
+    "pop_size": 148,
+    "tournament": 4,
+    "p_cross": 0.9568,
+    "p_mut": 0.1898,
+    "p_ls": 0.5904,
+    "ls_passes": 1,
+    "elite": 4
+  }
+}
