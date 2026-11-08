@@ -1,0 +1,17 @@
+{
+  "ga": {
+    "pop_size": 148,
+    "tournament": 4,
+    "p_cross": 0.9568,
+    "p_mut": 0.1898,
+    "p_ls": 0.5904,
+    "ls_passes": 1,
+    "elite": 4
+  },
+  "decoder": {
+    "mu": 1,
+    "offspring": 9,
+    "step": 0.1812,
+    "polish_passes": 1
+  }
+}
