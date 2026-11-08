@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./run.sh build | start <make-target> [VAR=value ...] | status | follow [run] | stop <run> | shell
+# Usage: ./run.sh build | start <make-target> [VAR=value ...] | status | follow [run] | stop <run> | clean | shell
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -88,13 +88,17 @@ start() {
     if [ "$built" != "$current" ]; then
         echo "warning: image built from $built, working tree at $current: run ./run.sh build" | tee -a "$log" >&2
     fi
-    "$ENGINE" run -d --rm --name "$name" "$(identity)" "${MOUNTS[@]}" ${CPUS[@]+"${CPUS[@]}"} "$IMAGE" \
+    "$ENGINE" run -d --restart=on-failure:5 --name "$name" "$(identity)" "${MOUNTS[@]}" ${CPUS[@]+"${CPUS[@]}"} "$IMAGE" \
         bash scripts/in_container.sh "$name" "$target" "$@" > /dev/null
     echo "started $name, log: $log"
 }
 
 status() {
-    "$ENGINE" ps --filter "name=rap-" --format 'table {{ .Names }}\t{{ .Status }}'
+    "$ENGINE" ps -a --filter "name=rap-" --format 'table {{ .Names }}\t{{ .Status }}'
+    local id
+    for id in $("$ENGINE" ps -a -q --filter "name=rap-" --filter "status=exited"); do
+        "$ENGINE" inspect --format '{{ .Name }}: exit {{ .State.ExitCode }}, out of memory {{ .State.OOMKilled }}, restarts {{ .RestartCount }}' "$id"
+    done
     echo
     local log
     while IFS= read -r log; do
@@ -118,6 +122,13 @@ stop() {
     "$ENGINE" stop "${1:?usage: ./run.sh stop <run>}"
 }
 
+clean() {
+    local id
+    for id in $("$ENGINE" ps -a -q --filter "name=rap-" --filter "status=exited"); do
+        "$ENGINE" rm "$id" > /dev/null
+    done
+}
+
 shell() {
     "$ENGINE" run --rm -it "$(identity)" "${MOUNTS[@]}" "$IMAGE" bash
 }
@@ -128,6 +139,7 @@ case "${1:-}" in
     status) status ;;
     follow) shift; follow "$@" ;;
     stop) shift; stop "$@" ;;
+    clean) clean ;;
     shell) shell ;;
     *) sed -n '2s/^# //p' "$0" >&2; exit 2 ;;
 esac
