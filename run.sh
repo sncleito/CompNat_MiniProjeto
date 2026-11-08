@@ -48,6 +48,10 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 MOUNTS=(-v "$PWD/data:/work/data" -v "$PWD/results:/work/results" -v "$LOGS:/work/logs")
+CPUS=()
+if [ -n "${CPUSET:-}" ]; then
+    CPUS=(--cpuset-cpus="$CPUSET")
+fi
 
 build() {
     local log
@@ -79,11 +83,12 @@ start() {
         echo "# started:  $(date -u -Is)"
         echo "# image:    $IMAGE $("$ENGINE" image inspect --format '{{ .Id }}' "$IMAGE")"
         echo "# revision: image $built, working tree $current"
+        echo "# cpuset:   ${CPUSET:-all}"
     } > "$log"
     if [ "$built" != "$current" ]; then
         echo "warning: image built from $built, working tree at $current: run ./run.sh build" | tee -a "$log" >&2
     fi
-    "$ENGINE" run -d --rm --name "$name" "$(identity)" "${MOUNTS[@]}" "$IMAGE" \
+    "$ENGINE" run -d --rm --name "$name" "$(identity)" "${MOUNTS[@]}" ${CPUS[@]+"${CPUS[@]}"} "$IMAGE" \
         bash scripts/in_container.sh "$name" "$target" "$@" > /dev/null
     echo "started $name, log: $log"
 }
