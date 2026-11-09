@@ -119,7 +119,8 @@ follow() {
 }
 
 stop() {
-    "$ENGINE" stop "${1:?usage: ./run.sh stop <run>}"
+    "$ENGINE" rm -f "${1:?usage: ./run.sh stop <run>}" > /dev/null
+    echo "stopped and removed $1, its log stays in logs/$1.log"
 }
 
 clean() {
