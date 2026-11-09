@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import signal
 import sys
 import traceback
 from multiprocessing import Pool
@@ -11,6 +12,14 @@ from pathlib import Path
 from rap import evaluate, operators
 from rap.cli import load
 from rap.methods import DISJOINT_ONLY, STOCHASTIC, append, execute
+
+
+TIMEOUT_FACTOR = 3.0
+TIMEOUT_EXTRA = 60.0
+
+
+def expire(signum, frame):
+    raise TimeoutError("run exceeded its hard time limit")
 
 
 def done(path):
@@ -64,11 +73,15 @@ def worker_init():
 
 def task(args):
     path, method, seed, budget, params, history_dir, jobs = args
+    signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, TIMEOUT_FACTOR * budget + TIMEOUT_EXTRA)
     try:
         inst = load(path)
         record, history = execute(inst, method, seed, budget, params)
     except Exception:
         return None, f"{Path(path).stem} {method} s{seed}\n{traceback.format_exc()}"
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
     record["jobs"] = jobs
     if history_dir and history:
         Path(history_dir, f"{inst.meta['name']}_{method}_{seed}.json").write_text(json.dumps(history))

@@ -89,3 +89,27 @@ def test_archive_keys_always_have_gamma_events():
     from rap.coevo import complete
     assert complete([3], 6, 3) == (0, 1, 3)
     assert complete([5, 2, 4], 6, 3) == (2, 4, 5)
+
+
+def test_coevolution_with_fewer_event_sets_than_adversaries_terminates():
+    import time
+    from rap import coevo
+    from rap.generators import make
+    inst = make("synthetic", 20, 5, 1, 1, True, 0)
+    start = time.perf_counter()
+    run = coevo.run(inst, 1.0, 0, coevo.CoevoParams(adversaries=40))
+    assert time.perf_counter() - start < 5
+    assert sorted(run.sigma.tolist()) == list(range(inst.n))
+
+
+def test_hung_run_becomes_a_failure(monkeypatch):
+    import time
+    import scripts.batch as batch
+    monkeypatch.setattr(batch, "TIMEOUT_FACTOR", 0.0)
+    monkeypatch.setattr(batch, "TIMEOUT_EXTRA", 0.5)
+    monkeypatch.setattr(batch, "load", lambda path: None)
+    monkeypatch.setattr(batch, "execute", lambda *args: time.sleep(5))
+    start = time.perf_counter()
+    record, error = batch.task(("x.npz", "coevo", 0, 1.0, {}, None, 1))
+    assert record is None and "TimeoutError" in error
+    assert time.perf_counter() - start < 2

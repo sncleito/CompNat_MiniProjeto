@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from math import comb
 
 import numpy as np
 
@@ -56,6 +57,7 @@ def mutate(S, K, rng):
 
 def initial_adversaries(arena, plans, size, rng):
     inst = arena.inst
+    size = min(size, comb(inst.K, inst.budget))
     covers, weights, _ = arena.exposure(plans)
     found = {tuple(greedy_worst(c, w, inst.budget)[1]) for c, w in zip(covers, weights)}
     while len(found) < size:
