@@ -26,6 +26,8 @@ Everything runs inside one container. The host needs only Docker (or Podman) and
 
 Podman: `ENGINE=podman bash run.sh ...`.
 
+Pinning to specific CPUs: `CPUSET=0,2,4,6,8,10 ./run.sh start main JOBS=6`. Each run has a wall-clock budget, so give each parallel job its own physical core, and on hybrid CPUs prefer performance cores. `lscpu -e=CPU,CORE,MAXMHZ` lists the logical CPUs per core and their maximum frequency.
+
 ## What is pinned
 
 | Component | Version | Where |
@@ -48,7 +50,8 @@ Podman: `ENGINE=podman bash run.sh ...`.
 | `tune-ga`, `tune-decoder` | irace tuning, best configuration merged into `results/irace/best_params.json` |
 | `main`, `overlap` | Batch runs, analysis and figures |
 | `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |
-| `report SET=...` | Tables in `results/tables` (including `<set>_sanity.csv`), figures in `results/figs`, warnings printed in the log |
+| `figures` | All figures for `main` and `overlap` in `results/figs/<set>`, PDF and PNG (`FIG_LANG=pt` for Portuguese labels) |
+| `report SET=...` | Tables in `results/tables` (including `<set>_sanity.csv`), figures in `results/figs/<set>`, warnings printed in the log |
 | `environment` | Python, packages, R, irace, CPU count and revision in `results/environment` |
 
 Methods: nominal, strict, averaged, milp, safe, random, ga, nested, decoder, coevo.
