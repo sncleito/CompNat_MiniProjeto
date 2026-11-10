@@ -113,3 +113,12 @@ def test_hung_run_becomes_a_failure(monkeypatch):
     record, error = batch.task(("x.npz", "coevo", 0, 1.0, {}, None, 1))
     assert record is None and "TimeoutError" in error
     assert time.perf_counter() - start < 2
+
+
+def test_engagement_outcomes_match_certified_worst_case():
+    import scripts.engagement as engagement
+    scenario = engagement.make_scenario(12, 3, 0)
+    inst = engagement.build_instance(scenario, 2, 0)
+    plans = engagement.solve(scenario, inst, 0.3, {})
+    assert set(plans) == set(engagement.METHODS)
+    assert plans["milp"].worst <= min(plans[m].worst for m in engagement.BASELINES)

@@ -12,7 +12,7 @@ PARAMS = $(if $(wildcard $(PARAMS_FILE)),--params-file $(PARAMS_FILE))
 DISJOINT_METHODS := nominal,strict,averaged,milp,random,ga,decoder
 OVERLAP_METHODS := nominal,averaged,safe,random,nested,coevo,decoder
 
-.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures clean
+.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint clean
 
 test:
 	python3 -m pytest
@@ -69,6 +69,18 @@ report:
 
 figures:
 	python3 -m scripts.figures --set main --set overlap
+
+engagement:
+	python3 -m scripts.engagement $(ENGAGEMENT)
+
+realtime:
+	python3 -m scripts.realtime_pilot $(REALTIME)
+
+coverage:
+	python3 -m scripts.coverage_pilot $(COVERAGE)
+
+sprint:
+	python3 -m scripts.sprint_pilot $(SPRINT)
 
 summary:
 	python3 -m scripts.paper_summary | tee results/tables/paper_summary.txt
