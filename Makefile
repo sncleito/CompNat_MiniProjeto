@@ -12,7 +12,7 @@ PARAMS = $(if $(wildcard $(PARAMS_FILE)),--params-file $(PARAMS_FILE))
 DISJOINT_METHODS := nominal,strict,averaged,milp,random,ga,decoder
 OVERLAP_METHODS := nominal,averaged,safe,random,nested,coevo,decoder
 
-.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint clean
+.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint tuning-overlap-list check-coevo tune-coevo retest-coevo validation clean
 
 test:
 	python3 -m pytest
@@ -33,6 +33,28 @@ instances:
 
 tuning-list:
 	grep ",tuning," data/instances/manifest.csv | cut -d, -f1 | sed 's/$$/.npz/' > data/instances/tuning_instances.txt
+
+tuning-overlap-list:
+	test -n "$$(grep ',tuning_overlap,' data/instances/manifest.csv)" || python3 -m scripts.generate --set tuning_overlap
+	grep ",tuning_overlap," data/instances/manifest.csv | cut -d, -f1 | sed 's/$$/.npz/' > data/instances/tuning_overlap_instances.txt
+
+check-coevo: tuning-overlap-list
+	RAP_TARGET_METHOD=coevo irace --scenario irace/scenario.txt --parameter-file $(CURDIR)/irace/parameters_coevo.txt \
+		--train-instances-file $(CURDIR)/data/instances/tuning_overlap_instances.txt --check
+
+tune-coevo: tuning-overlap-list
+	mkdir -p results/irace/coevo
+	RAP_TARGET_METHOD=coevo irace --scenario irace/scenario.txt --parameter-file $(CURDIR)/irace/parameters_coevo.txt \
+		--train-instances-file $(CURDIR)/data/instances/tuning_overlap_instances.txt \
+		--exec-dir $(CURDIR)/results/irace/coevo --parallel $(JOBS) | tee results/irace/coevo/irace.out
+	python3 -m scripts.irace_best --method coevo --log results/irace/coevo/irace.out --into $(PARAMS_FILE)
+
+retest-coevo:
+	python3 -m scripts.drop_method --set overlap --method coevo
+	$(MAKE) run SET=overlap METHODS=coevo INSTANCES=overlap
+
+validation:
+	python3 -m scripts.tuning_validation --jobs $(JOBS) $(VALIDATION)
 
 check-%: tuning-list
 	RAP_TARGET_METHOD=$* irace --scenario irace/scenario.txt --parameter-file $(CURDIR)/irace/parameters_$*.txt --check

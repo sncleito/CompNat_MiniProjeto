@@ -1,4 +1,4 @@
-"""Usage: python -m scripts.generate --set pilot|scale|tuning|main|overlap --out data/instances"""
+"""Usage: python -m scripts.generate --set pilot|scale|tuning|tuning_overlap|main|overlap --out data/instances"""
 
 import argparse
 import csv
@@ -23,6 +23,8 @@ def grid(name):
                 + [(kind, 100, 10, 3, 1, True, 0) for kind in KINDS])
     if name == "tuning":
         return [(kind, n, K, g, 3, False, 7) for kind in KINDS for n in (50, 100) for K in (5, 10, 20) for g in budgets(K)[:2]]
+    if name == "tuning_overlap":
+        return [(kind, n, K, g, 1, True, 7) for kind in KINDS for n in (50, 100) for K in (5, 10) for g in budgets(K)[:2]]
     if name == "main":
         return [(kind, n, K, g, a, False, i) for kind in KINDS for n in (50, 100, 200, 400) for K in (5, 10, 20)
                 for g in budgets(K) for a in (1, 3) for i in range(3)]
@@ -38,7 +40,7 @@ def label(kind, n, K, g, alpha, overlap, index):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--set", required=True, choices=["pilot", "scale", "tuning", "main", "overlap"])
+    parser.add_argument("--set", required=True, choices=["pilot", "scale", "tuning", "tuning_overlap", "main", "overlap"])
     parser.add_argument("--out", default="data/instances")
     args = parser.parse_args()
     out = Path(args.out)
