@@ -1,8 +1,0 @@
-plans           "--plans "           i (10, 100)
-adversaries     "--adversaries "     i (10, 80)
-tournament      "--tournament "      i (2, 6)
-p_cross         "--p_cross "         r (0.5, 1.0)
-p_mut           "--p_mut "           r (0.05, 0.6)
-archive         "--archive "         i (5, 60)
-certify_every   "--certify_every "   i (2, 20)
-elite           "--elite "           i (1, 5)
