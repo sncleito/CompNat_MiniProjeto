@@ -37,6 +37,9 @@ TEXT = {
 LANG = os.environ.get("FIG_LANG", "en")
 NAMES = {"nominal": "Nominal", "strict": "Strict", "averaged": "Averaged", "milp": "MILP", "safe": "Safe",
          "random": "Random", "ga": "GA", "nested": "Nested GA", "coevo": "Coevolution", "decoder": "Decoder"}
+if LANG == "pt":
+    NAMES = {"nominal": "Nominal", "strict": "Estrito", "averaged": "Médio", "milp": "PLIM", "safe": "Segura",
+             "random": "Aleatória", "ga": "AG", "nested": "AG aninhado", "coevo": "Coevolução", "decoder": "Decodificador"}
 COLORS = {"nominal": "#7f7f7f", "strict": "#bcbd22", "averaged": "#8c564b", "milp": "#1f77b4", "safe": "#17becf",
           "random": "#c7c7c7", "ga": "#d62728", "nested": "#ff7f0e", "coevo": "#9467bd", "decoder": "#2ca02c"}
 ORDER = list(NAMES)
@@ -47,7 +50,13 @@ GRID = np.linspace(0, 1, 51)
 TOL = 1e-4
 
 
-PROFILE_TICKS = [1, 1.05, 1.1, 1.2, 1.3, 1.4, 1.5]
+PROFILE_TICKS = [1, 1.1, 1.2, 1.3, 1.4, 1.5]
+PROFILE_LEVELS = [0, 0.25, 0.5, 0.75, 1]
+
+
+def number(value):
+    label = f"{value:g}"
+    return label.replace(".", ",") if LANG == "pt" else label
 
 
 def outside_legend(ax, size=7):
@@ -125,7 +134,9 @@ def performance_profile(table, out):
         for method in methods_in(block):
             ratios = (block[block.method == method]["certified"] / block[block.method == method]["best_known"]).to_numpy()
             ax.step(taus, [(ratios <= tau + 1e-12).mean() for tau in taus], where="post", color=COLORS[method], label=NAMES[method])
-        ax.set_xticks(PROFILE_TICKS, [f"{v:g}" for v in PROFILE_TICKS])
+        ax.set_xticks(PROFILE_TICKS, [number(v) for v in PROFILE_TICKS])
+        ax.set_yticks(PROFILE_LEVELS, [number(v) for v in PROFILE_LEVELS])
+        ax.tick_params(labelsize=8)
         ax.set_xlim(1, 1.5)
         ax.set_title(text(kind))
         ax.set_xlabel(text("ratio"))

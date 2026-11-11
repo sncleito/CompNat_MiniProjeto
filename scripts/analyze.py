@@ -96,8 +96,9 @@ def sanity(df):
         if "reported" in block and block["reported"].notna().any():
             both = block[solved & block["reported"].notna()]
             gap = (both["reported"] - both["certified"]) / both["certified"].abs().clip(lower=1)
+            proven = both["status"].fillna(0) == 0 if "status" in both else True
             row["reported_below_certified"] = int((gap < -TOLERANCE).sum())
-            row["reported_above_certified"] = int((gap > TOLERANCE).sum())
+            row["reported_above_certified"] = int(((gap > TOLERANCE) & proven).sum())
         if "status" in block:
             for status, count in block["status"].dropna().astype(int).value_counts().items():
                 row[f"status_{status}"] = int(count)

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,7 @@ SPRINT, CRUISE_TRAIL, SPRINT_TRAIL = "#ff8c00", (1, 0.45, 0.45), (1, 0.55, 0)
 PULSE = 0.2
 GROUP_COLORS = ["#ff7f0e", "#9467bd", "#8c564b", "#17becf", "#bcbd22", "#e377c2"]
 OUT = Path("results/engagement")
+TARGET = "Alvo" if os.environ.get("FIG_LANG", "en") == "pt" else "Target"
 
 
 @dataclass(frozen=True)
@@ -246,7 +248,7 @@ def triangle(center, heading, size=0.075):
 def draw_frame(ax, s, plan, t, title=None):
     ax.cla()
     ax.add_patch(Circle((0, 0), 1, facecolor=FILL, edgecolor=EDGE, linewidth=1.6, zorder=1))
-    ax.text(0, 0, "Target", ha="center", va="center", fontsize=8, color=EDGE)
+    ax.text(0, 0, TARGET, ha="center", va="center", fontsize=8, color=EDGE)
     for i, j in enumerate(plan.sigma):
         position = intruder_position(s, plan, j, t)
         defender = point(defender_angle(s, plan, i, t))
@@ -345,7 +347,7 @@ def snapshots(s, left, right, path):
 def scenario_figure(s, inst, path):
     fig, ax = plt.subplots(figsize=(5.2, 5.2))
     ax.add_patch(Circle((0, 0), 1, facecolor=FILL, edgecolor=EDGE, linewidth=1.6))
-    ax.text(0, 0, "Target", ha="center", va="center", fontsize=9, color=EDGE)
+    ax.text(0, 0, TARGET, ha="center", va="center", fontsize=9, color=EDGE)
     for k, members in enumerate(s.groups):
         color = GROUP_COLORS[k % 6]
         for j in members:
