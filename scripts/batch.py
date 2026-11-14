@@ -3,11 +3,12 @@
 import argparse
 import csv
 import json
+import os
 import re
 import signal
 import sys
 import traceback
-from multiprocessing import Pool
+from multiprocessing import Pool, Queue
 from pathlib import Path
 
 from rap import evaluate, operators
@@ -67,7 +68,19 @@ def plan(rows, methods, seeds, divisor, params, finished, history_dir, history_s
     return tasks
 
 
-def worker_init():
+def physical_cpus():
+    cpus = set()
+    for cpu in sorted(os.sched_getaffinity(0)):
+        siblings = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text()
+        first = int(siblings.replace("-", ",").split(",")[0])
+        if first in os.sched_getaffinity(0):
+            cpus.add(first)
+    return sorted(cpus)
+
+
+def worker_init(cpus):
+    if cpus is not None:
+        os.sched_setaffinity(0, {cpus.get_nowait()})
     evaluate.warmup()
     operators.warmup()
 
@@ -104,6 +117,7 @@ def main():
     parser.add_argument("--out")
     parser.add_argument("--history-dir")
     parser.add_argument("--history-seeds", type=int, default=3)
+    parser.add_argument("--pin", action="store_true")
     args = parser.parse_args()
     out = args.out or f"results/raw/{args.set}.jsonl"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -117,7 +131,16 @@ def main():
                  args.history_dir, args.history_seeds, args.jobs)
     print(f"{len(tasks)} runs pending, {len(finished)} already done, params {json.dumps(params)}", flush=True)
     failures = 0
-    with Pool(args.jobs, initializer=worker_init) as pool:
+    cpus = None
+    if args.pin:
+        free = physical_cpus()
+        if len(free) < args.jobs:
+            sys.exit(f"--pin needs {args.jobs} physical cores, found {len(free)}: {free}")
+        cpus = Queue()
+        for cpu in free[-args.jobs:]:
+            cpus.put(cpu)
+        print(f"pinned workers to cpus {free[-args.jobs:]}", flush=True)
+    with Pool(args.jobs, initializer=worker_init, initargs=(cpus,)) as pool:
         for k, (record, error) in enumerate(pool.imap_unordered(task, tasks), 1):
             if error:
                 failures += 1

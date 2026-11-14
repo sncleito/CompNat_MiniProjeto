@@ -1,6 +1,7 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 export PYTHONDONTWRITEBYTECODE=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1
 
 JOBS ?= $(shell nproc)
 SEEDS ?= 30
@@ -60,7 +61,7 @@ retest-coevo:
 
 upgrade:
 	python3 -m scripts.batch --set main --match '$(UPGRADE_MATCH)' --methods $(UPGRADE_METHODS) --seeds $(UPGRADE_SEEDS) \
-		--budget-divisor $(UPGRADE_DIVISOR) --jobs $(JOBS) $(PARAMS) --out results/raw/$(UPGRADE_NAME).jsonl \
+		--budget-divisor $(UPGRADE_DIVISOR) --pin --jobs $(JOBS) $(PARAMS) --out results/raw/$(UPGRADE_NAME).jsonl \
 		--history-dir results/history/$(UPGRADE_NAME) --history-seeds $(UPGRADE_SEEDS)
 	$(MAKE) upgrade-report
 
