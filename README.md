@@ -46,11 +46,17 @@ Pinning to specific CPUs: `CPUSET=0,2,4,6,8,10 ./run.sh start main JOBS=6`. Each
 | `test` | Unit tests |
 | `pilot`, `scale` | Small pilot, and pilot at n = 200 and 400 |
 | `instances` | Generates the tuning, main and overlap sets |
-| `check-ga`, `check-decoder` | `irace --check` on the scenario |
-| `tune-ga`, `tune-decoder` | irace tuning, best configuration merged into `results/irace/best_params.json` |
+| `check-ga`, `check-decoder`, `check-coevo` | `irace --check` on the scenario |
+| `tune-ga`, `tune-decoder`, `tune-coevo` | irace tuning, best configuration merged into `results/irace/best_params.json` (coevolution uses the `tuning_overlap` set) |
+| `retest-coevo` | Re-runs coevolution on the overlap grid with the tuned configuration, old records backed up |
+| `upgrade` | Ablations of the decoder and Gurobi variants on the 36 main instances with n = 400, budget n/UPGRADE_DIVISOR (default 1.6, 250 s at n = 400), report in `results/upgrade_d1.6/summary.md` (needs `gurobipy` and a license, see `PLANO_BRACIS_ENIAC.md`) |
+| `validation` | Default versus tuned configurations on held-out test instances, in `results/validation` |
 | `main`, `overlap` | Batch runs, analysis and figures |
 | `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |
 | `figures` | All figures for `main` and `overlap` in `results/figs/<set>`, PDF and PNG (`FIG_LANG=pt` for Portuguese labels) |
+| `engagement` | Perimeter-defense illustration: scenario figure, paired snapshots and videos in `results/engagement` (`ENGAGEMENT="--seed 0"` to skip the seed search) |
+| `summary` | Numbers used in the paper, in `results/tables/paper_summary.txt` |
+| `realtime`, `coverage`, `sprint` | Pre-registered pilots, in `results/realtime`, `results/coverage` and `results/sprint` |
 | `report SET=...` | Tables in `results/tables` (including `<set>_sanity.csv`), figures in `results/figs/<set>`, warnings printed in the log |
 | `environment` | Python, packages, R, irace, CPU count and revision in `results/environment` |
 

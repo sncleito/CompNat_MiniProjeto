@@ -1,8 +1,9 @@
-"""Usage: python -m scripts.batch --set pilot --methods nominal,ga --seeds 3 --jobs 4"""
+"""Usage: python -m scripts.batch --set pilot --methods nominal,ga --seeds 3 --jobs 4 [--match REGEX]"""
 
 import argparse
 import csv
 import json
+import re
 import signal
 import sys
 import traceback
@@ -94,6 +95,7 @@ def main():
     parser.add_argument("--set", required=True)
     parser.add_argument("--methods", required=True)
     parser.add_argument("--instances", choices=["all", "disjoint", "overlap"], default="all")
+    parser.add_argument("--match", default="")
     parser.add_argument("--seeds", type=int, default=30)
     parser.add_argument("--budget-divisor", type=float, default=10.0)
     parser.add_argument("--jobs", type=int, default=1)
@@ -110,6 +112,7 @@ def main():
     params = load_params(args.params, args.params_file)
     finished = done(out)
     rows = select([r for r in csv.DictReader(open(args.manifest)) if r["set"] == args.set], args.instances)
+    rows = [r for r in rows if re.search(args.match, r["name"])]
     tasks = plan(rows, args.methods.split(","), args.seeds, args.budget_divisor, params, finished,
                  args.history_dir, args.history_seeds, args.jobs)
     print(f"{len(tasks)} runs pending, {len(finished)} already done, params {json.dumps(params)}", flush=True)

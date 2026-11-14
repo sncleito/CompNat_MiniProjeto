@@ -5,14 +5,17 @@ from dataclasses import asdict, fields
 
 import numpy as np
 
-from rap import baselines, coevo, decoder, ga, robust_milp
+from rap import ablation, baselines, coevo, decoder, ga, robust_milp
 from rap.evaluate import certify
 
 DETERMINISTIC = {"nominal": baselines.nominal, "strict": baselines.strict, "averaged": baselines.averaged}
-STOCHASTIC = {"random", "ga", "nested", "coevo", "decoder"}
+ABLATIONS = {"random_weights": ablation.random_weights, "starts_ls": ablation.starts_ls,
+             "subgradient": ablation.subgradient}
+GUROBI = {"gurobi", "gurobi_avg", "gurobi_dec"}
+STOCHASTIC = {"random", "ga", "nested", "coevo", "decoder", "gurobi_dec"} | set(ABLATIONS)
 EXACT = {"milp": robust_milp.solve_disjoint, "safe": robust_milp.solve_overlap_safe}
-METHODS = sorted(DETERMINISTIC) + sorted(STOCHASTIC) + sorted(EXACT)
-DISJOINT_ONLY = {"milp"}
+METHODS = sorted(DETERMINISTIC) + sorted(STOCHASTIC) + sorted(EXACT) + sorted(GUROBI - STOCHASTIC)
+DISJOINT_ONLY = {"milp"} | set(ABLATIONS) | GUROBI
 
 
 def commit():
@@ -35,15 +38,27 @@ def build(cls, params):
 
 def execute(inst, method, seed, budget, params):
     extra, history = {}, []
+    if method in DISJOINT_ONLY and not inst.disjoint:
+        raise ValueError(f"{method} requires disjoint events")
     if method in DETERMINISTIC:
         sigma = DETERMINISTIC[method](inst)
         reported, evaluations, found = None, 1, 0.0
     elif method in EXACT:
-        if method in DISJOINT_ONLY and not inst.disjoint:
-            raise ValueError(f"{method} requires disjoint events, use safe")
         outcome = EXACT[method](inst, budget)
         sigma, reported, evaluations, found = outcome.sigma, outcome.objective, 1, outcome.time
         extra = {"bound": outcome.bound, "status": outcome.status}
+    elif method in GUROBI:
+        from rap import gurobi_milp
+        settings = build(gurobi_milp.GurobiParams, params)
+        outcome, history = gurobi_milp.solve(inst, budget, seed, method, settings)
+        sigma, reported, evaluations, found = outcome.sigma, outcome.objective, 1, outcome.time
+        extra = {"bound": outcome.bound, "status": outcome.status}
+        params = asdict(settings)
+    elif method in ABLATIONS:
+        settings = build(ablation.AblationParams, params)
+        run = ABLATIONS[method](inst, budget, seed, settings)
+        sigma, reported, evaluations, found, history = run.sigma, run.value, run.evaluations, run.time_to_best, run.history
+        params = asdict(settings)
     elif method == "random":
         sigma, reported, evaluations, found = baselines.random_search(inst, budget, seed)
     elif method == "coevo":
