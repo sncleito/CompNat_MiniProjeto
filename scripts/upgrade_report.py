@@ -11,8 +11,9 @@ from scipy.stats import wilcoxon
 from scripts.analyze import holm
 
 ABLATIONS = ["random_weights", "starts_ls", "subgradient"]
-EXACT = ["milp", "gurobi", "gurobi_avg", "gurobi_dec"]
+EXACT = ["milp", "milp_rsome", "gurobi", "gurobi_avg", "gurobi_dec"]
 PAIRS = [("decoder", "gurobi"), ("decoder", "gurobi_avg"), ("gurobi_dec", "gurobi_avg"), ("gurobi_dec", "gurobi")]
+HIGHS = [("decoder", "milp"), ("gurobi", "milp"), ("milp", "milp_rsome")]
 TARGET = 0.001
 ALPHA = 0.05
 
@@ -113,6 +114,7 @@ def main():
     lines += block("Decoder against each ablation", pd.DataFrame(ablation))
     lines += block("Exact and hybrid methods", gaps(df, table, ["decoder"] + EXACT, best, bound))
     lines += block("Paired comparisons", pd.DataFrame(exact))
+    lines += block("HiGHS on one thread, not pre-registered", pd.DataFrame(tests(table, HIGHS)))
     lines += block(f"Time to reach {100 * TARGET:g}% of the best known value", time_to_target(df, best, Path("results/history", name)))
     lines += ["## Pre-registered decisions", "",
               f"- R1, the evolution strategy matters (decoder better than all three ablations): {'SUPPORTED' if r1 else 'NOT SUPPORTED'}",

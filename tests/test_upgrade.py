@@ -6,7 +6,7 @@ from rap.baselines import averaged
 from rap.evaluate import warmup, worst
 from rap.generators import make
 from rap.methods import execute
-from rap.robust_milp import solve_disjoint
+from rap.robust_milp import solve_disjoint, solve_disjoint_rsome
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -58,3 +58,24 @@ def test_gurobi_matches_highs_on_a_small_instance(inst, method):
     assert record["status"] == 0
     assert record["certified"] == pytest.approx(optimum.objective)
     assert history[-1]["best"] == pytest.approx(optimum.objective)
+
+
+def test_direct_and_rsome_models_have_the_same_optimum(inst):
+    direct, rsome = solve_disjoint(inst, 60), solve_disjoint_rsome(inst, 60)
+    assert direct.status == 0 and rsome.status == 0
+    assert worst(inst, direct.sigma) == worst(inst, rsome.sigma)
+
+
+@pytest.mark.parametrize("solve", [solve_disjoint, solve_disjoint_rsome])
+def test_highs_is_limited_to_one_thread(inst, solve, monkeypatch):
+    import scipy.optimize._milp as scipy_milp
+    seen = {}
+    original = scipy_milp._highs_wrapper
+
+    def spy(c, indptr, indices, data, lhs, rhs, lb, ub, integrality, options):
+        seen.update(options)
+        return original(c, indptr, indices, data, lhs, rhs, lb, ub, integrality, options)
+
+    monkeypatch.setattr(scipy_milp, "_highs_wrapper", spy)
+    solve(inst, 60)
+    assert seen["threads"] == 1

@@ -13,9 +13,10 @@ ABLATIONS = {"random_weights": ablation.random_weights, "starts_ls": ablation.st
              "subgradient": ablation.subgradient}
 GUROBI = {"gurobi", "gurobi_avg", "gurobi_dec"}
 STOCHASTIC = {"random", "ga", "nested", "coevo", "decoder", "gurobi_dec"} | set(ABLATIONS)
-EXACT = {"milp": robust_milp.solve_disjoint, "safe": robust_milp.solve_overlap_safe}
+EXACT = {"milp": robust_milp.solve_disjoint, "milp_rsome": robust_milp.solve_disjoint_rsome,
+         "safe": robust_milp.solve_overlap_safe}
 METHODS = sorted(DETERMINISTIC) + sorted(STOCHASTIC) + sorted(EXACT) + sorted(GUROBI - STOCHASTIC)
-DISJOINT_ONLY = {"milp"} | set(ABLATIONS) | GUROBI
+DISJOINT_ONLY = {"milp", "milp_rsome"} | set(ABLATIONS) | GUROBI
 
 
 def commit():

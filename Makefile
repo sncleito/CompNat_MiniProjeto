@@ -18,7 +18,7 @@ UPGRADE_SEEDS ?= 5
 UPGRADE_DIVISOR ?= 1.6
 UPGRADE_NAME ?= upgrade_d$(UPGRADE_DIVISOR)
 
-.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint tuning-overlap-list check-coevo tune-coevo retest-coevo validation upgrade upgrade-report clean
+.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint tuning-overlap-list check-coevo tune-coevo retest-coevo retest-highs retest-highs-upgrade validation upgrade upgrade-report clean
 
 test:
 	python3 -m pytest
@@ -58,6 +58,16 @@ tune-coevo: tuning-overlap-list
 retest-coevo:
 	python3 -m scripts.drop_method --set overlap --method coevo
 	$(MAKE) run SET=overlap METHODS=coevo INSTANCES=overlap
+
+retest-highs:
+	python3 -m scripts.drop_method --set main --method milp
+	python3 -m scripts.drop_method --set overlap --method safe
+	$(MAKE) run SET=main METHODS=milp INSTANCES=disjoint
+	$(MAKE) run SET=overlap METHODS=safe INSTANCES=overlap
+
+retest-highs-upgrade:
+	python3 -m scripts.drop_method --set $(UPGRADE_NAME) --method milp
+	$(MAKE) upgrade UPGRADE_METHODS=milp,milp_rsome
 
 upgrade:
 	python3 -m scripts.batch --set main --match '$(UPGRADE_MATCH)' --methods $(UPGRADE_METHODS) --seeds $(UPGRADE_SEEDS) \

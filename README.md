@@ -50,6 +50,8 @@ Pinning to specific CPUs: `CPUSET=0,2,4,6,8,10 ./run.sh start main JOBS=6`. Each
 | `tune-ga`, `tune-decoder`, `tune-coevo` | irace tuning, best configuration merged into `results/irace/best_params.json` (coevolution uses the `tuning_overlap` set) |
 | `retest-coevo` | Re-runs coevolution on the overlap grid with the tuned configuration, old records backed up |
 | `upgrade` | Ablations of the decoder and Gurobi variants on the 36 main instances with n = 400, budget n/UPGRADE_DIVISOR (default 1.6, 250 s at n = 400), report in `results/upgrade_d1.6/summary.md` (needs `gurobipy` and a license, see `PLANO_BRACIS_ENIAC.md`) |
+| `retest-highs` | Drops and reruns the HiGHS methods (`milp` on the main grid, `safe` on the overlap grid) after the one-thread fix, with backups of the old records |
+| `retest-highs-upgrade` | Same for the upgrade experiment, and adds `milp_rsome` (the RSOME-built model) for comparison |
 | `validation` | Default versus tuned configurations on held-out test instances, in `results/validation` |
 | `main`, `overlap` | Batch runs, analysis and figures |
 | `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |

@@ -4,10 +4,9 @@ from dataclasses import dataclass
 import gurobipy as gp
 import numpy as np
 from gurobipy import GRB
-from scipy.sparse import coo_matrix, csr_matrix, hstack, identity
 
 from rap import baselines, decoder
-from rap.robust_milp import MilpOutcome, assignment_rows, remaining
+from rap.robust_milp import MilpOutcome, compact, remaining
 
 
 @dataclass
@@ -33,18 +32,13 @@ def solve(inst, budget, seed, method, params=GurobiParams()):
     start = time.perf_counter()
     n, K, nn = inst.n, inst.K, inst.n * inst.n
     sigma, history = initial(inst, method, budget, seed, params)
-    rows = np.concatenate([np.full(len(event), k) for k, event in enumerate(inst.events)])
-    cols = np.concatenate(inst.events)
-    coupling = hstack([coo_matrix((inst.pf[cols], (rows, cols)), shape=(K, nn)),
-                       -identity(K), coo_matrix(-np.ones((K, 1)))])
-    assignment = hstack([assignment_rows(n), coo_matrix((2 * n, K + 1))])
-    objective = np.concatenate([inst.cf, np.ones(K), [inst.budget]])
+    objective, assignment, coupling = compact(inst)
     kinds = np.array([GRB.BINARY] * nn + [GRB.CONTINUOUS] * (K + 1))
     with gp.Env(params={"OutputFlag": 0}) as env, gp.Model(env=env) as model:
         z = model.addMVar(nn + K + 1, lb=0.0, vtype=kinds)
         model.setObjective(objective @ z, GRB.MINIMIZE)
-        model.addConstr(csr_matrix(assignment) @ z == 1)
-        model.addConstr(csr_matrix(coupling) @ z <= 0)
+        model.addConstr(assignment @ z == 1)
+        model.addConstr(coupling @ z <= 0)
         if sigma is not None:
             guess = np.full(nn + K + 1, GRB.UNDEFINED)
             guess[:nn] = 0
