@@ -122,3 +122,14 @@ def test_engagement_outcomes_match_certified_worst_case():
     plans = engagement.solve(scenario, inst, 0.3, {})
     assert set(plans) == set(engagement.METHODS)
     assert plans["milp"].worst <= min(plans[m].worst for m in engagement.BASELINES)
+
+
+def test_sanity_accepts_time_limited_milp_above_certified():
+    import pandas as pd
+    from scripts.analyze import sanity
+    df = pd.DataFrame([
+        {"method": "milp", "certified": 100.0, "reported": 120.0, "status": 1},
+        {"method": "milp", "certified": 100.0, "reported": 100.0, "status": 0},
+    ])
+    _, problems = sanity(df)
+    assert problems == []

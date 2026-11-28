@@ -38,8 +38,8 @@ LANG = os.environ.get("FIG_LANG", "en")
 NAMES = {"nominal": "Nominal", "strict": "Strict", "averaged": "Averaged", "milp": "MILP", "safe": "Safe",
          "random": "Random", "ga": "GA", "nested": "Nested GA", "coevo": "Coevolution", "decoder": "Decoder"}
 if LANG == "pt":
-    NAMES = {"nominal": "Nominal", "strict": "Estrito", "averaged": "Médio", "milp": "PLIM", "safe": "Segura",
-             "random": "Aleatória", "ga": "AG", "nested": "AG aninhado", "coevo": "Coevolução", "decoder": "Decodificador"}
+    NAMES = {"nominal": "Nominal", "strict": "Estrito", "averaged": "Médio", "milp": "MILP", "safe": "Segura",
+             "random": "Aleatória", "ga": "GA", "nested": "GA aninhado", "coevo": "Coevolução", "decoder": "Decodificador"}
 COLORS = {"nominal": "#7f7f7f", "strict": "#bcbd22", "averaged": "#8c564b", "milp": "#1f77b4", "safe": "#17becf",
           "random": "#c7c7c7", "ga": "#d62728", "nested": "#ff7f0e", "coevo": "#9467bd", "decoder": "#2ca02c"}
 ORDER = list(NAMES)

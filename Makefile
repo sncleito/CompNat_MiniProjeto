@@ -18,7 +18,7 @@ UPGRADE_SEEDS ?= 5
 UPGRADE_DIVISOR ?= 1.6
 UPGRADE_NAME ?= upgrade_d$(UPGRADE_DIVISOR)
 
-.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement realtime coverage sprint tuning-overlap-list check-coevo tune-coevo retest-coevo retest-highs retest-highs-upgrade validation upgrade upgrade-report clean
+.PHONY: test environment instances tuning-list pilot scale main overlap run report summary figures engagement flowchart figure1 landscape realtime coverage sprint tuning-overlap-list check-coevo tune-coevo retest-coevo retest-highs retest-highs-upgrade validation upgrade upgrade-report clean
 
 test:
 	python3 -m pytest
@@ -119,6 +119,15 @@ figures:
 
 engagement:
 	python3 -m scripts.engagement $(ENGAGEMENT)
+
+flowchart:
+	python3 -m scripts.flowchart
+
+figure1:
+	python3 -m scripts.figure1
+
+landscape:
+	python3 -m scripts.landscape $(LANDSCAPE)
 
 realtime:
 	python3 -m scripts.realtime_pilot $(REALTIME)

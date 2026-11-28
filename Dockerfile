@@ -20,7 +20,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/opt/venv/bin:${PATH}
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends make ca-certificates \
+ && apt-get install -y --no-install-recommends make ca-certificates ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 RUN install2.r --error --skipinstalled irace \

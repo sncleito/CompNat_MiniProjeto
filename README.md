@@ -57,6 +57,9 @@ Pinning to specific CPUs: `CPUSET=0,2,4,6,8,10 ./run.sh start main JOBS=6`. Each
 | `run SET=... METHODS=... INSTANCES=all|disjoint|overlap SEEDS=...` | Any batch |
 | `figures` | All figures for `main` and `overlap` in `results/figs/<set>`, PDF and PNG (`FIG_LANG=pt` for Portuguese labels) |
 | `engagement` | Perimeter-defense illustration: scenario figure, paired snapshots and videos in `results/engagement` (`ENGAGEMENT="--seed 0"` to skip the seed search) |
+| `flowchart` | Flowchart of the GA and the decoder in the GA template of the course, in `results/figs/flowchart.pdf` (`FIG_LANG=pt` for Portuguese labels) |
+| `figure1` | Figure 1 of the paper (regions that forbid groups of robot-task pairs), in `results/figs/robust_mrta_setting.pdf` (`FIG_LANG=pt` for Portuguese labels) |
+| `landscape` | Fitness landscapes of two main-grid instances (decoder weight slice and 2-swap local optima), in `results/landscape` (`LANDSCAPE="--instances NAME ..."` for others, `FIG_LANG=pt` for Portuguese labels) |
 | `summary` | Numbers used in the paper, in `results/tables/paper_summary.txt` |
 | `realtime`, `coverage`, `sprint` | Pre-registered pilots, in `results/realtime`, `results/coverage` and `results/sprint` |
 | `report SET=...` | Tables in `results/tables` (including `<set>_sanity.csv`), figures in `results/figs/<set>`, warnings printed in the log |

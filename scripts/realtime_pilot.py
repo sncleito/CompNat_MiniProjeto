@@ -153,7 +153,7 @@ def figure(rows, budgets):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seeds", type=int, default=30)
+    parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--budgets", default="0.25,0.5,1,2,5,10")
     parser.add_argument("--params-file", default="results/irace/best_params.json")
     args = parser.parse_args()

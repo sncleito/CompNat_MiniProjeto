@@ -31,7 +31,7 @@ COLORS = {"nominal": "#7f7f7f", "strict": "#bcbd22", "averaged": "#8c564b", "mil
 OUT = Path("results/coverage")
 PT = os.environ.get("FIG_LANG", "en") == "pt"
 NAMES = {"nominal": "Nominal", "strict": "Estrito" if PT else "Strict", "averaged": "Médio" if PT else "Averaged",
-         "milp": "PLIM" if PT else "MILP", "ga": "AG" if PT else "GA", "decoder": "Decodificador" if PT else "Decoder"}
+         "milp": "MILP" if PT else "MILP", "ga": "GA" if PT else "GA", "decoder": "Decodificador" if PT else "Decoder"}
 
 
 def collect(seeds, budget, params):
